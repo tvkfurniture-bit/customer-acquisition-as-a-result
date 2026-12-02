@@ -8,6 +8,7 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
   size?: 'sm' | 'md' | 'lg';
   isLoading?: boolean;
   leftIcon?: React.ReactNode;
+  rightIcon?: React.ReactNode;
 }
 
 export const Button: React.FC<ButtonProps> = ({
@@ -15,6 +16,7 @@ export const Button: React.FC<ButtonProps> = ({
   size = 'md',
   isLoading = false,
   leftIcon,
+  rightIcon,
   disabled,
   className = '',
   children,
@@ -42,6 +44,7 @@ export const Button: React.FC<ButtonProps> = ({
     >
       {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : leftIcon}
       <span>{children}</span>
+      {!isLoading && rightIcon}
     </button>
   );
 };
