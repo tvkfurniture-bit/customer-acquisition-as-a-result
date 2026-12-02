@@ -35,7 +35,8 @@ const SocialIconSvg: React.FC<{ id: 'linkedin' | 'x' | 'facebook' | 'whatsapp' }
 
 export const Footer: React.FC = () => {
   const { showToast } = useToast();
-  const currentUrl = typeof window !== 'undefined' ? window.location.origin : '';
+  const currentUrl =
+    typeof window !== 'undefined' ? `${window.location.origin}${window.location.pathname}` : '';
   const shareText = `${APP_CONFIG.brandName} — ${APP_CONFIG.tagline}`;
 
   const handleCopyShare = async () => {
