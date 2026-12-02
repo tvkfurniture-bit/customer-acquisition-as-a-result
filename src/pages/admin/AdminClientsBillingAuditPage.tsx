@@ -49,6 +49,18 @@ import {
   Textarea,
 } from '../../components/ui/CommonUI';
 
+function safeExternalUrl(raw: string): string | null {
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.toString();
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 // ---------------- ADMIN CLIENTS, BILLING & EXPENSES PAGE ----------------
 export const AdminClientsAndBillingPage: React.FC = () => {
   const { showToast, confirmAction } = useToast();
@@ -97,11 +109,13 @@ export const AdminClientsAndBillingPage: React.FC = () => {
 
     const campList = campRes.ok && campRes.data ? campRes.data.campaigns : [];
     setCampaigns(campList);
-    if (campList.length > 0 && !selectedCampaignId) {
-      setSelectedCampaignId(campList[0].campaignId);
-    }
+    setSelectedCampaignId((prev) =>
+      prev && campList.some((c) => c.campaignId === prev)
+        ? prev
+        : campList[0]?.campaignId ?? ''
+    );
     setLoading(false);
-  }, [selectedCampaignId]);
+  }, []);
 
   useEffect(() => {
     void loadData();
@@ -281,6 +295,7 @@ export const AdminClientsAndBillingPage: React.FC = () => {
                 label: inv.status,
                 tone: 'neutral' as const,
               };
+              const pdfHref = safeExternalUrl(inv.driveFileUrl);
               return (
                 <Card key={inv.invoiceId} padding="md">
                   <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
@@ -311,9 +326,9 @@ export const AdminClientsAndBillingPage: React.FC = () => {
                       <span className="mr-2 text-lg font-extrabold text-slate-900 tabular-nums">
                         {formatCurrency(inv.totalAmount, inv.currency)}
                       </span>
-                      {inv.driveFileUrl && (
+                      {pdfHref && (
                         <a
-                          href={inv.driveFileUrl}
+                          href={pdfHref}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
@@ -470,7 +485,7 @@ export const AdminClientsAndBillingPage: React.FC = () => {
         isOpen={invoiceModalOpen}
         onClose={() => setInvoiceModalOpen(false)}
         title="Generate Deterministic Invoice"
-        subtitle="Calculates accepted leads or monthly package fee minus approved credits."
+        subtitle="Calculates unbilled accepted leads or monthly package fee minus approved credits."
       >
         <form onSubmit={handleGenerateInvoice} className="space-y-4">
           <Select
@@ -612,7 +627,8 @@ export const AdminSystemAndAuditPage: React.FC = () => {
   const handleManualBackup = async () => {
     const ok = await confirmAction({
       title: 'Run Google Drive Spreadsheet Backup',
-      message: 'Create an immediate snapshot of the authoritative database in your Drive Backups folder?',
+      message:
+        'Create an immediate snapshot of the authoritative database in your Drive Backups folder?',
       confirmLabel: 'Run Backup Now',
     });
     if (!ok) return;
