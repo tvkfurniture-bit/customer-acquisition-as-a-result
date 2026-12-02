@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Bot,
@@ -44,7 +44,11 @@ function parseBulkProspectText(rawText: string): ProspectInputRow[] {
   for (const line of lines) {
     const delimiter = line.includes('\t') ? '\t' : ',';
     const cols = line.split(delimiter).map((c) => c.trim().replace(/^"|"$/g, ''));
-    if (!cols[0] || cols[0].toLowerCase() === 'businessname' || cols[0].toLowerCase() === 'business name') {
+    if (
+      !cols[0] ||
+      cols[0].toLowerCase() === 'businessname' ||
+      cols[0].toLowerCase() === 'business name'
+    ) {
       continue;
     }
     parsed.push({
@@ -67,6 +71,7 @@ export const AdminCampaignAndLeadOpsPage: React.FC = () => {
   const [tab, setTab] = useState<'PIPELINE' | 'DISPUTES' | 'AI_ASSISTANT'>('PIPELINE');
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [selectedCampaignId, setSelectedCampaignId] = useState<string>('');
+  const selectedCampaignIdRef = useRef<string>('');
   const [leads, setLeads] = useState<Lead[]>([]);
   const [disputes, setDisputes] = useState<Dispute[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -112,10 +117,12 @@ export const AdminCampaignAndLeadOpsPage: React.FC = () => {
     setCampaigns(campList);
     setDisputes(dispRes.ok && dispRes.data ? dispRes.data.disputes : []);
 
+    const currentSelected = selectedCampaignIdRef.current;
     const activeId =
-      selectedCampaignId && campList.some((c) => c.campaignId === selectedCampaignId)
-        ? selectedCampaignId
+      currentSelected && campList.some((c) => c.campaignId === currentSelected)
+        ? currentSelected
         : campList[0]?.campaignId ?? '';
+    selectedCampaignIdRef.current = activeId;
     setSelectedCampaignId(activeId);
 
     if (activeId) {
@@ -125,13 +132,14 @@ export const AdminCampaignAndLeadOpsPage: React.FC = () => {
       setLeads([]);
     }
     setLoading(false);
-  }, [selectedCampaignId]);
+  }, []);
 
   useEffect(() => {
     void loadAll();
   }, [loadAll]);
 
   const loadCampaignLeads = async (campaignId: string) => {
+    selectedCampaignIdRef.current = campaignId;
     setSelectedCampaignId(campaignId);
     setSelectedLeadIds([]);
     const leadsRes = await apiClient.getAdminLeads({ campaignId });
@@ -150,10 +158,7 @@ export const AdminCampaignAndLeadOpsPage: React.FC = () => {
     [leads]
   );
 
-  const rawLeadsCount = useMemo(
-    () => leads.filter((l) => l.status === 'RAW').length,
-    [leads]
-  );
+  const rawLeadsCount = useMemo(() => leads.filter((l) => l.status === 'RAW').length, [leads]);
 
   const handleCampaignStatusChange = async (status: CampaignStatus) => {
     if (!selectedCampaign) return;
@@ -373,7 +378,9 @@ export const AdminCampaignAndLeadOpsPage: React.FC = () => {
                     key={camp.campaignId}
                     padding="sm"
                     className={`cursor-pointer transition-all ${
-                      active ? 'border-blue-600 bg-blue-50/40 ring-1 ring-blue-600' : 'hover:border-slate-300'
+                      active
+                        ? 'border-blue-600 bg-blue-50/40 ring-1 ring-blue-600'
+                        : 'hover:border-slate-300'
                     }`}
                   >
                     <div onClick={() => void loadCampaignLeads(camp.campaignId)}>
@@ -660,7 +667,10 @@ export const AdminCampaignAndLeadOpsPage: React.FC = () => {
             <Select
               label="Optional Campaign Context"
               value={selectedCampaignId}
-              onChange={(e) => setSelectedCampaignId(e.target.value)}
+              onChange={(e) => {
+                selectedCampaignIdRef.current = e.target.value;
+                setSelectedCampaignId(e.target.value);
+              }}
               options={[
                 { value: '', label: 'General Operations (No specific campaign)' },
                 ...campaigns.map((c) => ({
@@ -753,7 +763,9 @@ export const AdminCampaignAndLeadOpsPage: React.FC = () => {
         onClose={() => setResolvingDispute(null)}
         title="Resolve Lead Dispute"
         subtitle={
-          resolvingDispute ? `Lead: ${resolvingDispute.leadBusinessName || resolvingDispute.leadId}` : undefined
+          resolvingDispute
+            ? `Lead: ${resolvingDispute.leadBusinessName || resolvingDispute.leadId}`
+            : undefined
         }
       >
         <div className="space-y-4">
